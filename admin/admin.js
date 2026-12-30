@@ -34,7 +34,13 @@
     }));
     if (!rows.length) $('list').append(el('p', '', 'Nobody matches that.'));
   };
-  const load = async () => { try { people = await store.members(); $('d-msg').textContent = ''; draw(); } catch { $('d-msg').textContent = 'The list couldn’t load. Reload the page to try again.'; } };
+  const load = async () => { try { people = await store.members(); $('d-msg').textContent = ''; $('demo').hidden = !people.some(p => p.demo); draw(); } catch { $('d-msg').textContent = 'The list couldn’t load. Reload the page to try again.'; } };
+  $('demo-off').onclick = async () => {
+    const b = $('demo-off'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove it for good'; return; }
+    b.disabled = true; b.textContent = 'Working…'; $('demo-msg').textContent = '';
+    try { await store.accounts({ action: 'remove_demo' }); $('made').hidden = true; } catch (e) { $('demo-msg').textContent = oops(e); }
+    await load(); b.disabled = false; b.dataset.sure = ''; b.textContent = 'Remove all demo data';
+  };
   $('find').oninput = draw;
   $('add').onsubmit = async e => {
     e.preventDefault(); const name = $('a-name').value.trim(), login = $('a-login').value.trim().toLowerCase(), password = $('a-pass').value.trim(), b = $('add').querySelector('button');

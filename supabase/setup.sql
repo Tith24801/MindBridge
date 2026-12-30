@@ -14,6 +14,7 @@ create table public.members (
   active boolean not null default true,
   must_change boolean not null default true, -- still on the password the admin gave them
   owner boolean not null default false check (not owner or role = 'admin'), -- the one person who manages admins
+  demo boolean not null default false check (not demo or role <> 'admin'), -- made by demo.sql
   created_at timestamptz not null default now()
 );
 create unique index one_owner on public.members (owner) where owner;

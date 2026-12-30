@@ -8,7 +8,7 @@ const srv = http.createServer(async (q, r) => { let p = normalize(new URL(q.url,
 const base = `http://localhost:${srv.address().port}/`;
 let fails = 0; const ok = (n, p, extra = '') => { console.log(p ? 'ok  ' : 'FAIL', n, p ? '' : extra); if (!p) fails++; };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-const fresh = () => ({ mailed: [], moods: [], bookings: [], down: false, pass: { 'asha@users.mindbridge.invalid': 'right-one', 'c@school.test': 'right-one', 'boss@school.test': 'right-one', 'gone@school.test': 'right-one' }, members: [['stu', 'Asha', 'asha', 'student', true, true], ['cou', 'Ms. C', 'c@school.test', 'counselor', true, false], ['adm', 'Boss', 'boss@school.test', 'admin', true, false], ['off', 'Gone', 'gone@school.test', 'student', false, false]].map(([user_id, name, login, role, active, must_change]) => ({ user_id, name, login, role, active, must_change, owner: user_id === 'adm' })) });
+const fresh = () => ({ mailed: [], moods: [], bookings: [], down: false, pass: { 'asha@users.mindbridge.invalid': 'right-one', 'c@school.test': 'right-one', 'boss@school.test': 'right-one', 'gone@school.test': 'right-one' }, members: [['stu', 'Asha', 'asha', 'student', true, true], ['cou', 'Ms. C', 'c@school.test', 'counselor', true, false], ['adm', 'Boss', 'boss@school.test', 'admin', true, false], ['off', 'Gone', 'gone@school.test', 'student', false, false]].map(([user_id, name, login, role, active, must_change]) => ({ user_id, name, login, role, active, must_change, owner: user_id === 'adm', demo: false })).concat({ user_id: 'dem', name: 'Zed (Demo)', login: 'demo.zed', role: 'student', active: true, must_change: false, owner: false, demo: true }) });
 const mail = l => l.includes('@') ? l : l + '@users.mindbridge.invalid';
 const token = id => `${b64({ alg: 'HS256' })}.${b64({ sub: id, exp: 4e9, role: 'authenticated' })}.x`;
 const backend = DB => async route => {
@@ -26,6 +26,7 @@ const backend = DB => async route => {
     if (DB.members.find(m => m.user_id === meId)?.role !== 'admin') return json({ error: 'no' }, 403);
     const m = DB.members.find(m => m.user_id === body.user_id);
     if (body.action === 'create') { if (DB.members.some(m => m.login === body.login)) return json({ error: 'That login is already in use.' }, 400); DB.members.push({ user_id: 'n' + DB.members.length, name: body.name, login: body.login, role: body.role, active: true, must_change: false, owner: false }); DB.pass[mail(body.login)] = body.password; }
+    if (body.action === 'remove_demo') DB.members = DB.members.filter(m => !m.demo);
     if (body.action === 'reset') { m.must_change = true; DB.pass[mail(m.login)] = body.password; }
     if (body.action === 'active') m.active = body.active;
     if (body.action === 'remove') DB.members = DB.members.filter(x => x !== m);
@@ -86,6 +87,7 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   await st.fill('.req textarea', '12:40 in Room 104'); if (shots) await st.screenshot({ path: `${shots}/${name}-staff.png` }); ok(`${name}: staff page fits`, await st.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await st.click('text=Confirm'); await st.waitForSelector('h2:has-text("Confirmed (1)")');
   await st.goto(base + 'admin/'); await st.waitForURL(base); ok(`${name}: counselor is turned away from admin`, true); await st.waitForSelector('.account .sign-out'); await st.click('.account .sign-out'); await st.waitForSelector('#in-login');
   await enter(st, 'boss@school.test', 'right-one'); await st.waitForSelector('#moods button'); await st.click('.account a:has-text("People")'); await st.waitForSelector('.person');
+  if (shots) await st.screenshot({ path: `${shots}/${name}-demo.png` }); const before = DB.members.length; await st.click('#demo-off'); ok(`${name}: demo removal asks first`, DB.members.length === before); await st.click('#demo-off'); await st.waitForSelector('#demo', { state: 'hidden' }); ok(`${name}: only demo people go`, DB.members.length === before - 1 && !DB.members.some(m => m.demo));
   await st.fill('#a-name', 'Ravi <i>'); await st.fill('#a-login', 'Ravi.K'); const given = await st.inputValue('#a-pass'); ok(`${name}: a password is suggested`, given.length === 10); await st.click('#add .main-btn'); await st.waitForSelector('#made:not([hidden])');
   ok(`${name}: admin adds a person`, DB.members.some(m => m.login === 'ravi.k') && (await st.innerText('#made')).includes(given)); ok(`${name}: people page fits`, await st.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (shots) await st.screenshot({ path: `${shots}/${name}-people.png`, fullPage: true });
   await st.fill('#a-name', 'Twin'); await st.fill('#a-login', 'ravi.k'); await st.click('#add .main-btn'); await st.waitForFunction(() => /already in use/.test(document.getElementById('a-msg').textContent)); ok(`${name}: same login refused`, true);

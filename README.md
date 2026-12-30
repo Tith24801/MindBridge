@@ -21,6 +21,9 @@ Browsers keep old copies of scripts for a while. After changing any `.js` or `.c
 - The owner is the first admin, and the only one who can add or remove other admins. Create a user under Authentication > Users, then run
   `insert into public.members (user_id, name, login, role, owner) select id, 'Admin', email, 'admin', true from auth.users where email = 'you@example.com';`
 
+## Demo data
+`supabase/demo.sql` adds demo people, moods and requests. “Remove all demo data” on the People page deletes them all.
+
 ## Forgotten passwords
 People who sign in with an email can ask for a reset link. For this to work, in the Supabase dashboard:
 1. Authentication > URL Configuration: set both **Site URL** and a **Redirect URL** to the live address, ending in `/`.

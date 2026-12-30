@@ -44,6 +44,15 @@ Deno.serve(async (req) => {
       return say(200, { ok: true });
     }
 
+    if (b.action === 'remove_demo') {
+      const demo = await db.from('members').select('user_id').eq('demo', true).neq('role', 'admin');
+      if (demo.error) throw demo.error;
+      const gone = await Promise.all(demo.data.map((m) => db.auth.admin.deleteUser(m.user_id)));
+      const bad = gone.find((r) => r.error);
+      if (bad) throw bad.error;
+      return say(200, { ok: true });
+    }
+
     // Everything below acts on an existing account. Admins answer to the owner, and nobody can change the owner here.
     const id = String(b.user_id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return say(400, { error: 'Unknown account.' });
