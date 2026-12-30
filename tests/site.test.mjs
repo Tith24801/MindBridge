@@ -1,7 +1,7 @@
 // Drives the site in Chromium against a stand-in for Supabase. Needs playwright: node tests/site.test.mjs [screenshot folder]
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { join, extname, normalize } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = fileURLToPath(new URL('..', import.meta.url)), shots = process.argv[2];
+const root = fileURLToPath(new URL('..', import.meta.url)), shots = process.argv[2], only = process.argv[3]; // only: en or gu, to run half
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const srv = http.createServer(async (q, r) => { let p = normalize(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   try { const b = await readFile(join(root, p)); r.writeHead(200, { 'content-type': types[extname(p)] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
@@ -44,7 +44,7 @@ const backend = DB => async route => {
 const refs = (await Promise.all(['index.html', 'staff/index.html', 'admin/index.html'].map(f => readFile(join(root, f), 'utf8')))).join('').match(/(?:src|href)="[^":]+\.(?:js|css)[^"]*"/g);
 ok('every script and style carries the same version', refs.length > 15 && refs.every(r => /\?v=\d+"$/.test(r)) && new Set(refs.map(r => r.split('?v=')[1])).size === 1);
 const br = await chromium.launch(); const errors = [];
-await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 640], ['tablet', 821, 1100], ['foldable', 280, 653], ['large', 430, 932], ['landscape', 844, 390], ['wide', 1920, 1000]].map(async ([name, w, h]) => {
+await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 640], ['tablet', 821, 1100], ['foldable', 280, 653], ['large', 430, 932], ['landscape', 844, 390], ['wide', 1920, 1000]].filter(() => only !== 'gu').map(async ([name, w, h]) => {
   const DB = fresh();
   const cx = await br.newContext({ viewport: { width: w, height: h } }); await cx.route('**/*.supabase.co/**', backend(DB));
   const pg = await cx.newPage(); pg.on('pageerror', e => errors.push(e.message)); pg.on('console', m => m.type() === 'error' && !/503|400/.test(m.text()) && errors.push(m.text())); pg.on('request', r => { if (!r.url().startsWith(base) && !r.url().includes('supabase.co') && !r.url().startsWith('data:')) errors.push('outside request ' + r.url()); });
@@ -109,5 +109,37 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   await pg.click('#erase'); await pg.click('#erase'); await pg.waitForFunction(() => document.getElementById('erase-msg').textContent === 'Erased.'); ok(`${name}: erase clears everything`, !DB.moods.length && !DB.bookings.length);
   await pg.click('.account .sign-out'); await pg.waitForSelector('#in-login'); await pg.reload(); await pg.waitForSelector('#in-login'); ok(`${name}: sign out sticks`, true);
   await cx.close();
+}));
+// The whole site again in Gujarati. Anything still in English letters fails, apart from names and addresses.
+await Promise.all([['gu-desktop', 1366, 860], ['gu-phone', 390, 844], ['gu-small', 340, 640], ['gu-foldable', 280, 653], ['gu-landscape', 844, 390]].filter(() => only !== 'en').map(async ([name, w, h]) => {
+  const DB = fresh(), cx = await br.newContext({ viewport: { width: w, height: h } }); await cx.route('**/*.supabase.co/**', backend(DB));
+  const pg = await cx.newPage(); pg.setDefaultTimeout(15000); pg.on('pageerror', e => errors.push(e.message));
+  const check = async (n, full) => {
+    const r = await pg.evaluate(() => { const left = new Set(T.missing), allow = /MindBridge|Gone|\basha(\.p)?\b|Tele-MANAS|https?:\S+|Asha|Boss|Ms\. C|Zed|Ravi|Demo|\bID\b|English|asha\.p|[a-z0-9._]+@school\.test|demo\.zed|ravi\.k/g;
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const e = w.currentNode.parentElement; if (!e.closest('script,noscript,code,#a-pass')) { const s = w.currentNode.data.replace(allow, ''); if (/[a-z]/i.test(s)) left.add(s.trim()); } }
+      for (const e of document.querySelectorAll('[placeholder],[aria-label]')) for (const a of ['placeholder', 'aria-label']) { const s = (e.getAttribute(a) || '').replace(allow, ''); if (/[a-z]/i.test(s)) left.add(s); }
+      const cut = [...document.querySelectorAll('button,nav a,.pills span,.when small,h1,h2')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.textContent);
+      return { left: [...left], cut, wide: document.documentElement.scrollWidth > innerWidth }; });
+    ok(`${name}: ${n} is all in Gujarati`, !r.left.length, r.left.join(' | ')); ok(`${name}: ${n} fits`, !r.wide && !r.cut.length, r.cut.join(' | '));
+    if (shots) await pg.screenshot({ path: `${shots}/${name}-${n}.png`, fullPage: !!full });
+  };
+  const enter = async (login, pass) => { await pg.fill('#in-login', login); await pg.fill('#in-pass', pass); await pg.click('#sign-in .main-btn'); };
+  await pg.goto(base); await pg.waitForSelector('#in-login', { state: 'visible' }); await pg.click('#lang'); await pg.waitForSelector('html[lang=gu] #in-login', { state: 'visible' }); await check('login');
+  await pg.click('#sos'); await check('help'); await pg.click('#help .close');
+  await pg.click('#sign-in .main-btn'); await check('empty'); await enter('asha', 'wrong'); await pg.waitForFunction(() => /મળતા નથી/.test(document.getElementById('in-msg').textContent)); await check('wrong');
+  await pg.click('#forgot'); await pg.fill('#fp-email', 'asha'); await pg.click('#reset .main-btn'); await check('forgot'); await pg.click('#fp-back');
+  await enter('asha', 'right-one'); await pg.waitForSelector('#np-1', { state: 'visible' }); await pg.fill('#np-1', 'my-own-pass'); await check('newpass'); await pg.fill('#np-2', 'my-own-pass'); await pg.click('#new-pass .main-btn'); await pg.waitForSelector('#moods button', { state: 'visible' });
+  for (const m of ['great', 'good', 'okay', 'down', 'stressed']) { await pg.click(`button[data-mood=${m}]`); await check('mood-' + m, m === 'stressed'); }
+  await pg.click('#nav a[href="#talk"]'); for (let i = 0; i < 7; i++) await pg.locator('#topics button').nth(i).click(); await pg.fill('#say-text', '૧૨૩'); await pg.click('#say button'); await check('talk', true);
+  await pg.fill('#say-text', 'મારે જીવવું નથી'); await pg.click('#say button'); ok(`${name}: Gujarati crisis message shows helplines`, await pg.locator('#log a[href="tel:14416"]').isVisible()); await pg.waitForFunction(() => { const r = document.querySelector('#log .urgent').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight * .75; }, null, { timeout: 5000 }).then(() => ok(`${name}: and scrolls to them`, true), () => ok(`${name}: and scrolls to them`, false)); await check('crisis');
+  await pg.click('#nav a[href="#book"]'); await pg.click('#b-send'); await check('noday'); await pg.locator('input[name=day]').nth(1).check(); await pg.click('#b-send'); await pg.waitForSelector('#mine article'); await check('book', true); await pg.click('#mine .link'); await check('cancel');
+  ok(`${name}: the counselor is saved under one name`, DB.bookings[0].counselor === 'Ms. Priya Sharma' && DB.bookings[0].part === 'lunch' && DB.bookings[0].mode === 'in-person');
+  await pg.click('#nav a[href="#calm"]'); await pg.click('#tide-btn'); await pg.waitForTimeout(300); await check('breathe'); await pg.click('#t-go'); await check('calm', true); await pg.click('#erase'); await check('erase');
+  await pg.click('.account .sign-out'); await pg.waitForSelector('#in-login', { state: 'visible' }); await enter('boss@school.test', 'right-one'); await pg.waitForSelector('#moods button', { state: 'visible' });
+  for (const s of ['declined', 'confirmed', 'cancelled']) DB.bookings.push({ ...DB.bookings[0], id: s, status: s, mode: 'online' });
+  await pg.goto(base + 'staff/'); await pg.waitForSelector('.req'); await check('requests', true);
+  await pg.goto(base + 'admin/'); await pg.waitForSelector('.person'); await pg.click('#add .main-btn'); await check('people', true); await pg.fill('#a-name', 'Ravi'); await pg.fill('#a-login', 'asha'); await pg.click('#add .main-btn'); await pg.waitForFunction(() => /વપરાય/.test(document.getElementById('a-msg').textContent)); await pg.fill('#a-login', 'ravi.k'); await pg.click('#add .main-btn'); await pg.waitForSelector('#made:not([hidden])');
+  const r = pg.locator('.person', { hasText: 'Ravi' }).locator('button'); await r.nth(0).click(); await r.nth(2).click(); await pg.click('#demo-off'); await check('added', true);
+  await pg.click('#lang'); await pg.waitForSelector('html[lang="en-IN"] .person'); ok(`${name}: and back to English`, /Everyone/.test(await pg.innerText('main'))); await cx.close();
 }));
 ok('no script errors or outside requests', !errors.length, errors.join(' | ')); await br.close(); srv.close(); console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

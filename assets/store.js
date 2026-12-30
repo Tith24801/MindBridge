@@ -41,8 +41,8 @@
       throw { text };
     },
   };
-  window.explain = e => e?.code === '22023' ? e.message
-    : !navigator.onLine ? 'You seem to be offline. Nothing was saved. Try again when you’re connected.'
-    : e?.code === 'signed-out' || e?.code === '42501' ? 'You’re signed out, or your account is off. Reload the page and sign in again.'
-    : 'That didn’t save. Please try again, or go to the guidance room in person.';
+  window.explain = e => e?.code === '22023' ? T(e.message)
+    : !navigator.onLine ? T('You seem to be offline. Nothing was saved. Try again when you’re connected.')
+    : e?.code === 'signed-out' || e?.code === '42501' ? T('You’re signed out, or your account is off. Reload the page and sign in again.')
+    : T('That didn’t save. Please try again, or go to the guidance room in person.');
 }

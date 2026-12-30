@@ -21,6 +21,9 @@ Browsers keep old copies of scripts for a while. After changing any `.js` or `.c
 - The owner is the first admin, and the only one who can add or remove other admins. Create a user under Authentication > Users, then run
   `insert into public.members (user_id, name, login, role, owner) select id, 'Admin', email, 'admin', true from auth.users where email = 'you@example.com';`
 
+## Gujarati
+The ગુજરાતી button at the top switches the site. All the Gujarati is in `assets/lang.js`, next to its English; counselor names and the room are in `assets/config.js`. If you change English text, change its key in `lang.js` too: the tests fail when something is left untranslated.
+
 ## Demo data
 `supabase/demo.sql` adds demo people, moods and requests. “Remove all demo data” on the People page deletes them all.
 
