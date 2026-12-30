@@ -130,5 +130,5 @@ dialog h2{font-size:34px;margin:0 90px 12px 0}.close{float:right;border:2px soli
 @media(max-width:420px){.two{grid-template-columns:1fr}.when{gap:6px}.sense input{margin-inline:2px}.sense{gap:6px}.brand{font-size:20px;gap:7px}.brand svg{width:36px}.lines a{grid-template-columns:92px 1fr}.lines b{font-size:29px}}
 dialog[open]:not(:modal){position:fixed;inset:16px;margin:auto;height:fit-content;z-index:10;box-shadow:0 0 0 100vmax #0a1826b3}
 @media(max-width:339px){.brand svg{display:none}.sos{padding:0 12px;font-size:15px}nav a{font-size:15px;white-space:nowrap}.hello h1{font-size:32px}}
-@media(max-height:480px) and (min-width:560px){.sky{height:250px;min-height:0}.hello{padding-top:20px}.hello h1{font-size:32px}.scene{height:100%}}
+@media(max-height:480px) and (min-width:560px){.sky{height:250px;min-height:0}.hello{width:50%;height:100%;padding-top:36px;background:var(--a)}.hello h1{font-size:32px}.scene{height:100%;left:50%;width:50%}}
 @media(prefers-reduced-motion:reduce){.tide.on .water{transition:none;transform:translateY(38%)}}
