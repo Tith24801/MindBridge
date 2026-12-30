@@ -8,7 +8,7 @@ const srv = http.createServer(async (q, r) => { let p = normalize(new URL(q.url,
 const base = `http://localhost:${srv.address().port}/`;
 let fails = 0; const ok = (n, p, extra = '') => { console.log(p ? 'ok  ' : 'FAIL', n, p ? '' : extra); if (!p) fails++; };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-const fresh = () => ({ moods: [], bookings: [], down: false, pass: { 'asha@users.mindbridge.invalid': 'right-one', 'c@school.test': 'right-one', 'boss@school.test': 'right-one', 'gone@school.test': 'right-one' }, members: [['stu', 'Asha', 'asha', 'student', true, true], ['cou', 'Ms. C', 'c@school.test', 'counselor', true, false], ['adm', 'Boss', 'boss@school.test', 'admin', true, false], ['off', 'Gone', 'gone@school.test', 'student', false, false]].map(([user_id, name, login, role, active, must_change]) => ({ user_id, name, login, role, active, must_change, owner: user_id === 'adm' })) });
+const fresh = () => ({ mailed: [], moods: [], bookings: [], down: false, pass: { 'asha@users.mindbridge.invalid': 'right-one', 'c@school.test': 'right-one', 'boss@school.test': 'right-one', 'gone@school.test': 'right-one' }, members: [['stu', 'Asha', 'asha', 'student', true, true], ['cou', 'Ms. C', 'c@school.test', 'counselor', true, false], ['adm', 'Boss', 'boss@school.test', 'admin', true, false], ['off', 'Gone', 'gone@school.test', 'student', false, false]].map(([user_id, name, login, role, active, must_change]) => ({ user_id, name, login, role, active, must_change, owner: user_id === 'adm' })) });
 const mail = l => l.includes('@') ? l : l + '@users.mindbridge.invalid';
 const token = id => `${b64({ alg: 'HS256' })}.${b64({ sub: id, exp: 4e9, role: 'authenticated' })}.x`;
 const backend = DB => async route => {
@@ -18,6 +18,8 @@ const backend = DB => async route => {
   const p = u.pathname, body = q.postData() ? JSON.parse(q.postData()) : null;
   const meId = (() => { try { return JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url')).sub; } catch { return ''; } })();
   if (p.endsWith('/token')) { const m = DB.members.find(m => mail(m.login) === body.email); if (!m || DB.pass[body.email] !== body.password) return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid' }, 400); return json({ access_token: token(m.user_id), refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user: { id: m.user_id, aud: 'authenticated' } }); }
+  if (p.endsWith('/recover')) { DB.mailed.push([body.email, u.searchParams.get('redirect_to')]); return json({}); }
+  if (p.endsWith('/user') && q.method() === 'GET') return json({ id: meId, aud: 'authenticated' });
   if (p.endsWith('/user')) { DB.pass[mail(DB.members.find(m => m.user_id === meId).login)] = body.password; return json({ id: meId, aud: 'authenticated' }); }
   if (p.endsWith('/rpc/password_changed')) { DB.members.find(m => m.user_id === meId).must_change = false; return json(null, 204); }
   if (p.endsWith('/functions/v1/accounts')) {
@@ -52,6 +54,13 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   ok(`${name}: nothing shows before signing in`, !(await pg.locator('main, nav, footer, .account').evaluateAll(a => a.some(e => e.offsetParent || e.getClientRects().length))));
   await pg.click('#sos'); ok(`${name}: help works signed out`, await pg.locator('#help a[href="tel:14416"]').isVisible()); await pg.click('#help .close');
   await enter(pg, 'asha', 'wrong'); await pg.waitForFunction(() => /don’t match/.test(document.getElementById('in-msg').textContent)); ok(`${name}: wrong password refused`, true);
+  await pg.click('#forgot'); await fits('forgot'); await pg.fill('#fp-email', 'asha'); await pg.click('#reset .main-btn'); ok(`${name}: login ID is told to ask the admin`, /no email to send to/.test(await pg.innerText('#fp-msg')) && !DB.mailed.length);
+  await pg.fill('#fp-email', 'C@school.test'); await pg.click('#reset .main-btn'); await pg.waitForSelector('#fp-msg.good'); await shot('forgot'); ok(`${name}: reset email asked for, back to this site`, DB.mailed[0][0] === 'c@school.test' && DB.mailed[0][1] === base); await pg.click('#fp-back');
+  { const c3 = await br.newContext({ viewport: { width: w, height: h } }); await c3.route('**/*.supabase.co/**', backend(DB)); const rp = await c3.newPage(); rp.on('pageerror', e => errors.push(e.message));
+    await rp.goto(base + '#error=access_denied&error_code=otp_expired'); await rp.waitForFunction(() => /expired/.test(document.getElementById('in-msg').textContent)); ok(`${name}: old link explains itself`, true);
+    await rp.goto('about:blank'); await rp.goto(`${base}#access_token=${token('cou')}&refresh_token=r&expires_in=3600&expires_at=4000000000&token_type=bearer&type=recovery`); await rp.waitForSelector('#np-1', { state: 'visible' }); ok(`${name}: link opens new password`, !rp.url().includes('access_token'));
+    await rp.reload(); await rp.waitForSelector('#np-1', { state: 'visible' }); await rp.goto(base + 'staff/'); await rp.waitForURL(base); await rp.waitForSelector('#np-1', { state: 'visible' }); ok(`${name}: it can’t be skipped`, true);
+    await rp.fill('#np-1', 'brand-new-1'); await rp.fill('#np-2', 'brand-new-1'); await rp.click('#new-pass .main-btn'); await rp.waitForSelector('#moods button', { state: 'visible' }); ok(`${name}: new password saved`, DB.pass['c@school.test'] === 'brand-new-1'); DB.pass['c@school.test'] = 'right-one'; await c3.close(); }
   await enter(pg, 'gone@school.test', 'right-one'); await pg.waitForFunction(() => /isn’t switched on/.test(document.getElementById('in-msg').textContent)); ok(`${name}: turned-off account refused`, true);
   await enter(pg, ' Asha ', 'right-one'); await pg.waitForSelector('#np-1'); await shot('newpass'); await fits('new password');
   await pg.reload(); await pg.waitForSelector('#np-1'); ok(`${name}: refresh can’t skip the new password`, true);

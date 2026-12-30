@@ -114,8 +114,8 @@ dialog h2{font-size:34px;margin:0 90px 12px 0}.close{float:right;border:2px soli
 .lines{margin:18px 0}.lines a{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .lines b{font:700 34px/1 Gabarito,sans-serif;color:var(--red);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 
-.gate{display:none}[data-state=wait] .g-wait,[data-state=stuck] .g-stuck{display:grid;place-content:center;min-height:70vh;padding:24px}[data-state=out] .g-door,[data-state=new] .g-door{display:grid}
-body:not([data-state=in]) :is(main,nav,footer,.account),body:not([data-state=out]) #sign-in,body:not([data-state=new]) #new-pass{display:none}
+.gate{display:none}[data-state=wait] .g-wait,[data-state=stuck] .g-stuck{display:grid;place-content:center;min-height:70vh;padding:24px}[data-state=out] .g-door,[data-state=new] .g-door,[data-state=forgot] .g-door{display:grid}
+body:not([data-state=in]) :is(main,nav,footer,.account),body:not([data-state=out]) #sign-in,body:not([data-state=new]) #new-pass,body:not([data-state=forgot]) #reset{display:none}
 body:not([data-state=in]) .sos{margin-left:auto}
 .g-door{grid-template-columns:minmax(340px,5fr) 8fr;min-height:calc(100vh - 68px)}.g-form{padding:clamp(32px,8vh,96px) clamp(20px,6vw,93px) 40px;max-width:620px}
 .g-form h1{margin-bottom:12px}.g-form label{display:block;font-weight:700;margin:18px 0 8px}.g-form .msg{margin:12px 0}.g-form .small{margin-top:24px}.g-door .g-sky{height:auto;min-height:0}

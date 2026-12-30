@@ -11,7 +11,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=5">
 </head>
 <body data-state="wait">
 <a class="skip" href="#main">Skip to content</a>
@@ -33,7 +33,15 @@
       <label for="in-pass">Password</label><input id="in-pass" type="password" autocomplete="current-password">
       <p id="in-msg" class="msg" role="alert"></p>
       <button class="main-btn" type="submit">Sign in</button>
-      <p class="small">Forgot it? Ask the person who gave you your login. If you need help right now, tap “Get help now”. You don’t have to sign in.</p>
+      <p><button class="link" id="forgot" type="button">Forgot your password?</button></p>
+      <p class="small">If you need help right now, tap “Get help now”. You don’t have to sign in.</p>
+    </form>
+    <form id="reset" novalidate>
+      <h1>Reset your password</h1><p>We’ll email you a link to choose a new one.</p>
+      <label for="fp-email">Your email</label><input id="fp-email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <p id="fp-msg" class="msg" role="alert"></p>
+      <button class="main-btn" type="submit">Send the link</button> <button class="plain-btn" id="fp-back" type="button">Back to sign in</button>
+      <p class="small">If you sign in with a login ID instead of an email, ask the person who gave it to you to reset it.</p>
     </form>
     <form id="new-pass" novalidate>
       <h1>Choose your own password</h1><p>Pick something nobody else knows, so your check-ins stay yours.</p>
@@ -145,7 +153,7 @@
 </dialog>
 
 <noscript><p style="padding:20px">This site needs JavaScript. To talk to someone now, call Tele-MANAS on 14416 or Childline on 1098.</p></noscript>
-<script src="assets/config.js?v=4"></script><script src="assets/scene.js?v=4"></script><script src="assets/help.js?v=4"></script>
-<script src="assets/vendor/supabase.js?v=4"></script><script src="assets/store.js?v=4"></script><script src="assets/app.js?v=4"></script><script src="assets/gate.js?v=4"></script>
+<script src="assets/config.js?v=5"></script><script src="assets/scene.js?v=5"></script><script src="assets/help.js?v=5"></script>
+<script src="assets/vendor/supabase.js?v=5"></script><script src="assets/store.js?v=5"></script><script src="assets/app.js?v=5"></script><script src="assets/gate.js?v=5"></script>
 </body>
 </html>

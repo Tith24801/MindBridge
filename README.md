@@ -21,6 +21,13 @@ Browsers keep old copies of scripts for a while. After changing any `.js` or `.c
 - The owner is the first admin, and the only one who can add or remove other admins. Create a user under Authentication > Users, then run
   `insert into public.members (user_id, name, login, role, owner) select id, 'Admin', email, 'admin', true from auth.users where email = 'you@example.com';`
 
+## Forgotten passwords
+People who sign in with an email can ask for a reset link. For this to work, in the Supabase dashboard:
+1. Authentication > URL Configuration: set both **Site URL** and a **Redirect URL** to the live address, ending in `/`.
+2. Authentication > Emails > SMTP Settings: add an email sender. Without one, Supabase only emails members of its own project team.
+
+People with a login ID have no email, so an admin resets them on the People page.
+
 ## Tests
     node tests/help.test.mjs
     npm i --no-save @electric-sql/pglite playwright
