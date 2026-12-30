@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: who } = await db.auth.getUser(token);
     if (!who?.user) return say(401, { error: 'Please sign in again.' });
-    const me = await db.from('members').select('role,active,must_change').eq('user_id', who.user.id).maybeSingle();
+    const me = await db.from('members').select('role,active,must_change,owner').eq('user_id', who.user.id).maybeSingle();
     if (me.error) throw me.error;
     if (me.data?.role !== 'admin' || !me.data.active || me.data.must_change) return say(403, { error: 'Only the admin can do this.' });
 
@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
     if (b.action === 'create') {
       const name = String(b.name || '').trim(), login = String(b.login || '').trim().toLowerCase();
       if (!name || name.length > 60) return say(400, { error: 'Add a name of up to 60 letters.' });
-      if (!['student', 'counselor'].includes(b.role)) return say(400, { error: 'Choose student or counselor.' });
+      if (!['student', 'counselor', 'admin'].includes(b.role)) return say(400, { error: 'Choose a role.' });
+      if (b.role === 'admin' && !me.data.owner) return say(403, { error: 'Only the owner can add admins.' });
       const isEmail = login.includes('@');
       if (isEmail ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login) || login.length > 120 : !/^[a-z0-9][a-z0-9._-]{2,39}$/.test(login))
         return say(400, { error: 'Use an email, or a login ID of 3 to 40 letters and numbers with no spaces.' });
@@ -43,13 +44,14 @@ Deno.serve(async (req) => {
       return say(200, { ok: true });
     }
 
-    // Everything below acts on someone else's existing account, never on an admin's.
+    // Everything below acts on an existing account. Admins answer to the owner, and nobody can change the owner here.
     const id = String(b.user_id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return say(400, { error: 'Unknown account.' });
-    const them = await db.from('members').select('role').eq('user_id', id).maybeSingle();
+    const them = await db.from('members').select('role,owner').eq('user_id', id).maybeSingle();
     if (them.error) throw them.error;
     if (!them.data) return say(404, { error: 'That account no longer exists.' });
-    if (them.data.role === 'admin') return say(400, { error: 'Admin accounts can’t be changed here.' });
+    if (them.data.owner) return say(403, { error: 'The owner’s account can’t be changed here.' });
+    if (them.data.role === 'admin' && !me.data.owner) return say(403, { error: 'Only the owner can change admins.' });
 
     if (b.action === 'reset') {
       if (badPassword) return say(400, { error: 'The password needs at least 8 characters.' });

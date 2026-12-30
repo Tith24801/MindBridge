@@ -5,7 +5,7 @@ A check-in and counselor booking site for school students in India. Plain HTML, 
 - **Check in:** one mood a day, visible only to the student.
 - **Talk:** advice written in advance (`assets/help.js`). It is not AI. Messages that suggest danger bring up helplines straight away. Nothing typed here is saved or sent.
 - **Book:** requests to the guidance team, answered at `/staff/`.
-- **People:** the admin adds, resets, turns off and removes accounts at `/admin/`.
+- **People:** the admin adds, resets, turns off and removes accounts at `/admin/`. Only the owner can manage other admins.
 - **Calm:** breathing, grounding and a study timer.
 
 ## Change the school's details
@@ -15,8 +15,8 @@ Edit `assets/config.js`. The counselor names and room in it are samples.
 - `supabase/setup.sql` creates everything in an empty Supabase project.
 - `supabase/functions/accounts` is the Edge Function behind the People page.
 - A login opens nothing unless it has an active row in `members`, so signing up directly with Supabase gives no access. Still, turn off **Allow new users to sign up** and **Allow anonymous sign-ins** under Authentication > Sign In / Providers.
-- First admin: create a user under Authentication > Users, then run
-  `insert into public.members (user_id, name, login, role) select id, 'Admin', email, 'admin' from auth.users where email = 'you@example.com';`
+- The owner is the first admin, and the only one who can add or remove other admins. Create a user under Authentication > Users, then run
+  `insert into public.members (user_id, name, login, role, owner) select id, 'Admin', email, 'admin', true from auth.users where email = 'you@example.com';`
 
 ## Tests
     node tests/help.test.mjs

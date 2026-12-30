@@ -23,8 +23,8 @@
     const q = $('find').value.trim().toLowerCase(), rows = people.filter(p => !q || (p.name + ' ' + p.login).toLowerCase().includes(q));
     $('list').replaceChildren(...rows.map(p => {
       const r = el('article', p.active ? 'person' : 'person off'), who = el('p'), what = el('p', '', p.login), acts = el('div', 'acts'), msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
-      who.append(el('b', '', p.name), document.createTextNode(` ${roles[p.role]}${p.active ? p.must_change ? ', hasn’t signed in yet' : '' : ', turned off'}`));
-      if (p.role !== 'admin') {
+      who.append(el('b', '', p.name), document.createTextNode(` ${p.owner ? 'Owner' : roles[p.role]}${p.active ? p.must_change ? ', hasn’t signed in yet' : '' : ', turned off'}`));
+      if (!p.owner && (p.role !== 'admin' || window.me.owner)) {
         const add = (text, sure, run) => { const b = el('button', 'link', text); b.type = 'button'; b.setAttribute('aria-label', `${text}: ${p.name}`); b.onclick = () => { b.removeAttribute('aria-label'); return act(b, sure, run, msg)(); }; acts.append(b); };
         add('Reset password', 'Tap again to reset', async () => { const pass = newPass(); await store.accounts({ action: 'reset', user_id: p.user_id, password: pass }); handOver(p.name, p.login, pass); });
         add(p.active ? 'Turn off' : 'Turn on', '', () => store.accounts({ action: 'active', user_id: p.user_id, active: !p.active }));
@@ -45,5 +45,5 @@
     b.disabled = false; b.textContent = 'Add person';
   };
   $('a-pass').value = newPass();
-  addEventListener('mb-in', load);
+  addEventListener('mb-in', () => { if (window.me.owner) $('a-admin').hidden = $('a-admin').disabled = false; load(); });
 }
