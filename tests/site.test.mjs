@@ -38,6 +38,8 @@ const backend = DB => async route => {
   if (q.method() === 'PATCH') { const b = DB.bookings.find(b => 'eq.' + b.id === u.searchParams.get('id') && 'eq.' + b.status === u.searchParams.get('status')); if (b) Object.assign(b, body); return json(b ? [{ id: b.id }] : []); }
   return json(DB[t]);
 };
+const refs = (await Promise.all(['index.html', 'staff/index.html', 'admin/index.html'].map(f => readFile(join(root, f), 'utf8')))).join('').match(/(?:src|href)="[^":]+\.(?:js|css)[^"]*"/g);
+ok('every script and style carries the same version', refs.length > 15 && refs.every(r => /\?v=\d+"$/.test(r)) && new Set(refs.map(r => r.split('?v=')[1])).size === 1);
 const br = await chromium.launch(); const errors = [];
 await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 640], ['tablet', 821, 1100], ['foldable', 280, 653], ['large', 430, 932], ['landscape', 844, 390], ['wide', 1920, 1000]].map(async ([name, w, h]) => {
   const DB = fresh();
@@ -84,7 +86,7 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   await st.waitForTimeout(200); await press(2); await press(2); await st.waitForFunction(() => !/Ravi/.test(document.getElementById('list').textContent)); ok(`${name}: remove works`, !DB.members.some(m => m.login === 'ravi.k')); ok(`${name}: nobody can remove the owner`, await st.locator('.person', { hasText: 'Boss' }).locator('button').count() === 0);
   await st.fill('#a-name', 'Deputy'); await st.fill('#a-login', 'deputy'); await st.selectOption('#a-role', 'admin'); const dp = await st.inputValue('#a-pass'); await st.click('#add .main-btn'); await st.waitForSelector('.person:has-text("Deputy")'); ok(`${name}: owner adds an admin`, DB.members.some(m => m.login === 'deputy' && m.role === 'admin') && await st.locator('.person', { hasText: 'Deputy' }).locator('button').count() === 3);
   await st.click('.account .sign-out'); await st.waitForSelector('#in-login'); await enter(st, 'deputy', dp); await st.waitForSelector('#moods button'); await st.click('.account a:has-text("People")'); await st.waitForSelector('.person');
-  ok(`${name}: other admins can’t manage admins`, await st.locator('#a-admin').isDisabled() && await st.locator('.person', { hasText: 'Deputy' }).locator('button').count() === 0 && await st.locator('.person', { hasText: 'Asha' }).locator('button').count() === 3); await c2.close();
+  ok(`${name}: other admins can’t manage admins`, await st.locator('#a-role option').count() === 2 && await st.locator('.person', { hasText: 'Deputy' }).locator('button').count() === 0 && await st.locator('.person', { hasText: 'Asha' }).locator('button').count() === 3); await c2.close();
   await pg.reload(); await pg.waitForSelector('#mine article.confirmed'); ok(`${name}: student sees the answer`, /12:40/.test(await pg.innerText('#mine'))); ok(`${name}: student data untouched`, DB.moods.length === 1);
   await pg.click('#mine .link'); await pg.click('#mine .link'); await pg.waitForFunction(() => /Nothing yet/.test(document.getElementById('mine').textContent)); ok(`${name}: student can cancel`, DB.bookings[0].status === 'cancelled');
   await pg.click('#nav a[href="#calm"]'); await fits('calm'); await pg.click('#tide-btn'); await pg.waitForTimeout(3300); ok(`${name}: breathing counts in`, /Breathe in, 4/.test(await pg.innerText('#breath'))); await shot('calm'); await pg.waitForTimeout(1000); ok(`${name}: then out`, /Breathe out/.test(await pg.innerText('#breath')));

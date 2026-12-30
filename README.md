@@ -11,6 +11,9 @@ A check-in and counselor booking site for school students in India. Plain HTML, 
 ## Change the school's details
 Edit `assets/config.js`. The counselor names and room in it are samples.
 
+## Publishing a change
+Browsers keep old copies of scripts for a while. After changing any `.js` or `.css` file, raise the number in every `?v=` in the three `index.html` files, so pages and scripts update together.
+
 ## Accounts and database
 - `supabase/setup.sql` creates everything in an empty Supabase project.
 - `supabase/functions/accounts` is the Edge Function behind the People page.

@@ -45,5 +45,5 @@
     b.disabled = false; b.textContent = 'Add person';
   };
   $('a-pass').value = newPass();
-  addEventListener('mb-in', () => { if (window.me.owner) $('a-admin').hidden = $('a-admin').disabled = false; load(); });
+  addEventListener('mb-in', () => { if (window.me.owner) $('a-role').append(new Option('Admin', 'admin')); load(); });
 }
