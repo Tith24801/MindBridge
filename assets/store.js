@@ -1,33 +1,41 @@
-// Saving and loading. A student gets an anonymous account the first time they save something.
+// Signing in, saving and loading. The database decides what each account can reach.
 {
   const { supabaseUrl, supabaseKey } = window.MB;
   const db = window.supabase.createClient(supabaseUrl, supabaseKey);
   const must = ({ data, error }) => { if (error) throw error; return data; };
-  const session = async () => must(await db.auth.getSession()).session;
-  let joining;
-  const join = async () => {
-    if (await session()) return;
-    joining = joining || db.auth.signInAnonymously().then(must).finally(() => { joining = null; });
-    await joining;
+  const uid = async () => {
+    const id = must(await db.auth.getSession()).session?.user.id;
+    if (!id) throw { code: 'signed-out' };
+    return id;
   };
-  const uid = async () => (await session())?.user.id;
+  // Logins without an @ are stored as an address that can never receive mail.
+  const address = login => { const l = login.trim().toLowerCase(); return l.includes('@') ? l : `${l}@users.mindbridge.invalid`; };
 
   window.store = {
     db,
-    async moods() {
-      const id = await uid(); if (!id) return [];
-      return must(await db.from('moods').select('day,mood').eq('user_id', id).order('day', { ascending: false }).limit(14));
+    async signIn(login, password) { must(await db.auth.signInWithPassword({ email: address(login), password })); },
+    async signOut() { await db.auth.signOut({ scope: 'local' }); },
+    // null: nobody is signed in. Throws if we can't tell.
+    async member() {
+      const { session } = must(await db.auth.getSession()); if (!session) return null;
+      return must(await db.from('members').select('*').eq('user_id', session.user.id).maybeSingle()) || { active: false };
     },
-    async setMood(day, mood) { await join(); must(await db.from('moods').upsert({ user_id: await uid(), day, mood })); },
-    async bookings() {
-      const id = await uid(); if (!id) return [];
-      return must(await db.from('bookings').select('*').eq('user_id', id).order('day'));
-    },
-    async book(b) { await join(); must(await db.from('bookings').insert(b)); },
+    async newPassword(password) { must(await db.auth.updateUser({ password })); must(await db.rpc('password_changed')); },
+    async moods() { return must(await db.from('moods').select('day,mood').eq('user_id', await uid()).order('day', { ascending: false }).limit(14)); },
+    async setMood(day, mood) { must(await db.from('moods').upsert({ user_id: await uid(), day, mood })); },
+    async bookings() { return must(await db.from('bookings').select('*').eq('user_id', await uid()).order('day')); },
+    async book(b) { await uid(); must(await db.from('bookings').insert(b)); },
     async cancel(id) { must(await db.rpc('cancel_booking', { booking: id })); },
-    async erase() { if (!(await session())) return; must(await db.rpc('erase_my_data')); await db.auth.signOut(); },
+    async erase() { must(await db.rpc('erase_my_data')); },
+    async members() { return must(await db.from('members').select('*').order('name')); },
+    async accounts(body) {
+      const { error } = await db.functions.invoke('accounts', { body }); if (!error) return;
+      let text; try { text = (await error.context.json()).error; } catch { /* no readable answer */ }
+      throw { text };
+    },
   };
   window.explain = e => e?.code === '22023' ? e.message
     : !navigator.onLine ? 'You seem to be offline. Nothing was saved. Try again when you’re connected.'
+    : e?.code === 'signed-out' || e?.code === '42501' ? 'You’re signed out, or your account is off. Reload the page and sign in again.'
     : 'That didn’t save. Please try again, or go to the guidance room in person.';
 }

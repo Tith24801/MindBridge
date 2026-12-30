@@ -8,15 +8,29 @@ const srv = http.createServer(async (q, r) => { let p = normalize(new URL(q.url,
 const base = `http://localhost:${srv.address().port}/`;
 let fails = 0; const ok = (n, p, extra = '') => { console.log(p ? 'ok  ' : 'FAIL', n, p ? '' : extra); if (!p) fails++; };
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const fresh = () => ({ moods: [], bookings: [], down: false, pass: { 'asha@users.mindbridge.invalid': 'right-one', 'c@school.test': 'right-one', 'boss@school.test': 'right-one', 'gone@school.test': 'right-one' }, members: [['stu', 'Asha', 'asha', 'student', true, true], ['cou', 'Ms. C', 'c@school.test', 'counselor', true, false], ['adm', 'Boss', 'boss@school.test', 'admin', true, false], ['off', 'Gone', 'gone@school.test', 'student', false, false]].map(([user_id, name, login, role, active, must_change]) => ({ user_id, name, login, role, active, must_change })) });
+const mail = l => l.includes('@') ? l : l + '@users.mindbridge.invalid';
 const token = id => `${b64({ alg: 'HS256' })}.${b64({ sub: id, exp: 4e9, role: 'authenticated' })}.x`;
 const backend = DB => async route => {
   const q = route.request(), u = new URL(q.url()), json = (b, s = 200) => route.fulfill({ status: s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: b === null ? '' : JSON.stringify(b) });
   if (q.method() === 'OPTIONS') return json({});
   if (DB.down) return json({ message: 'down' }, 503);
   const p = u.pathname, body = q.postData() ? JSON.parse(q.postData()) : null;
-  if (p.endsWith('/signup') || p.endsWith('/token')) { const id = p.endsWith('/token') ? 'staff' : 'stu'; if (id === 'staff' && body.password !== 'right') return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid' }, 400); return json({ access_token: token(id), refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user: { id, aud: 'authenticated', is_anonymous: id === 'stu' } }); }
+  const meId = (() => { try { return JSON.parse(Buffer.from(q.headers().authorization.split('.')[1], 'base64url')).sub; } catch { return ''; } })();
+  if (p.endsWith('/token')) { const m = DB.members.find(m => mail(m.login) === body.email); if (!m || DB.pass[body.email] !== body.password) return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid' }, 400); return json({ access_token: token(m.user_id), refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user: { id: m.user_id, aud: 'authenticated' } }); }
+  if (p.endsWith('/user')) { DB.pass[mail(DB.members.find(m => m.user_id === meId).login)] = body.password; return json({ id: meId, aud: 'authenticated' }); }
+  if (p.endsWith('/rpc/password_changed')) { DB.members.find(m => m.user_id === meId).must_change = false; return json(null, 204); }
+  if (p.endsWith('/functions/v1/accounts')) {
+    if (DB.members.find(m => m.user_id === meId)?.role !== 'admin') return json({ error: 'no' }, 403);
+    const m = DB.members.find(m => m.user_id === body.user_id);
+    if (body.action === 'create') { if (DB.members.some(m => m.login === body.login)) return json({ error: 'That login is already in use.' }, 400); DB.members.push({ user_id: 'n' + DB.members.length, name: body.name, login: body.login, role: body.role, active: true, must_change: true }); DB.pass[mail(body.login)] = body.password; }
+    if (body.action === 'reset') { m.must_change = true; DB.pass[mail(m.login)] = body.password; }
+    if (body.action === 'active') m.active = body.active;
+    if (body.action === 'remove') DB.members = DB.members.filter(x => x !== m);
+    return json({ ok: true });
+  }
   if (p.endsWith('/logout')) return json({}, 204);
-  if (p.endsWith('/staff')) return json([{ display_name: 'C' }]);
+  if (p.endsWith('/members')) { const one = u.searchParams.get('user_id'); return json(one ? DB.members.filter(m => 'eq.' + m.user_id === one) : DB.members); }
   if (p.endsWith('/rpc/cancel_booking')) { DB.bookings.find(b => b.id === body.booking).status = 'cancelled'; return json(null, 204); }
   if (p.endsWith('/rpc/erase_my_data')) { DB.moods = []; DB.bookings = []; return json(null, 204); }
   const t = p.split('/').pop();
@@ -26,12 +40,23 @@ const backend = DB => async route => {
 };
 const br = await chromium.launch(); const errors = [];
 await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 640], ['tablet', 821, 1100], ['foldable', 280, 653], ['large', 430, 932], ['landscape', 844, 390], ['wide', 1920, 1000]].map(async ([name, w, h]) => {
-  const DB = { moods: [], bookings: [], down: false };
+  const DB = fresh();
   const cx = await br.newContext({ viewport: { width: w, height: h } }); await cx.route('**/*.supabase.co/**', backend(DB));
   const pg = await cx.newPage(); pg.on('pageerror', e => errors.push(e.message)); pg.on('console', m => m.type() === 'error' && !/503|400/.test(m.text()) && errors.push(m.text())); pg.on('request', r => { if (!r.url().startsWith(base) && !r.url().includes('supabase.co') && !r.url().startsWith('data:')) errors.push('outside request ' + r.url()); });
   const shot = async n => shots && pg.screenshot({ path: `${shots}/${name}-${n}.png` });
   const fits = async n => ok(`${name}: ${n} has no sideways scroll`, await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await pg.goto(base); await pg.waitForTimeout(200); await fits('check in'); await shot('0');
+  const enter = async (p, login, pass) => { await p.fill('#in-login', login); await p.fill('#in-pass', pass); await p.click('#sign-in .main-btn'); };
+  await pg.goto(base); await pg.waitForSelector('#in-login'); await fits('sign in'); await shot('login');
+  ok(`${name}: nothing shows before signing in`, !(await pg.locator('main, nav, footer, .account').evaluateAll(a => a.some(e => e.offsetParent || e.getClientRects().length))));
+  await pg.click('#sos'); ok(`${name}: help works signed out`, await pg.locator('#help a[href="tel:14416"]').isVisible()); await pg.click('#help .close');
+  await enter(pg, 'asha', 'wrong'); await pg.waitForFunction(() => /don’t match/.test(document.getElementById('in-msg').textContent)); ok(`${name}: wrong password refused`, true);
+  await enter(pg, 'gone@school.test', 'right-one'); await pg.waitForFunction(() => /isn’t switched on/.test(document.getElementById('in-msg').textContent)); ok(`${name}: turned-off account refused`, true);
+  await enter(pg, ' Asha ', 'right-one'); await pg.waitForSelector('#np-1'); await shot('newpass'); await fits('new password');
+  await pg.reload(); await pg.waitForSelector('#np-1'); ok(`${name}: refresh can’t skip the new password`, true);
+  await pg.fill('#np-1', 'my-own-pass'); await pg.fill('#np-2', 'other-pass'); await pg.click('#new-pass .main-btn'); ok(`${name}: passwords must match`, /don’t match/.test(await pg.innerText('#np-msg')));
+  await pg.fill('#np-2', 'my-own-pass'); await pg.click('#new-pass .main-btn'); await pg.waitForSelector('#moods button'); ok(`${name}: student gets in, without staff links`, !(await pg.locator('.account [data-role]').evaluateAll(a => a.some(e => e.getClientRects().length))));
+  for (const d of ['staff/', 'admin/']) { await pg.goto(base + d); await pg.waitForURL(base); ok(`${name}: student is turned away from ${d}`, true); } await pg.waitForSelector('#moods button');
+  await pg.waitForTimeout(200); await fits('check in'); await shot('0');
   for (const m of ['great', 'okay', 'stressed']) { await pg.click(`[data-mood=${m}]:is(button)`); await pg.waitForTimeout(150); if (name !== 'small') await shot(m); }
   ok(`${name}: one mood is kept per day`, DB.moods.length === 1 && DB.moods[0].mood === 'stressed');
   await pg.reload(); await pg.waitForTimeout(200); ok(`${name}: mood survives a refresh`, await pg.getAttribute('button[data-mood=stressed]', 'aria-pressed') === 'true');
@@ -42,12 +67,22 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   ok(`${name}: crisis message shows helplines`, await pg.locator('#log a[href="tel:14416"]').isVisible()); ok(`${name}: typed text is never markup`, await pg.locator('#log img').count() === 0); await shot('crisis'); await fits('crisis');
   await pg.click('#nav a[href="#book"]'); await fits('book'); await pg.click('#b-send'); ok(`${name}: booking needs a day`, /Pick a day/.test(await pg.innerText('#b-msg')));
   const days = await pg.locator('input[name=day]').evaluateAll(a => a.map(i => new Date(i.value + 'T00:00:00Z').getUTCDay())); ok(`${name}: 12 days, no Sundays`, days.length === 12 && !days.includes(0));
-  await pg.locator('input[name=day]').nth(2).check(); await pg.click('#b-send'); ok(`${name}: booking needs a name`, /name/.test(await pg.innerText('#b-msg')));
+  await pg.locator('input[name=day]').nth(2).check(); await pg.click('#b-send'); ok(`${name}: name is filled in`, true); await pg.waitForSelector('#mine article'); await pg.click('#mine .link'); await pg.click('#mine .link'); await pg.waitForFunction(() => /Nothing yet/.test(document.getElementById('mine').textContent)); DB.bookings = []; await pg.locator('input[name=day]').nth(2).check(); await pg.fill('#b-name', ''); await pg.click('#b-send'); ok(`${name}: booking needs a name`, /name/.test(await pg.innerText('#b-msg')));
   await pg.fill('#b-name', 'Asha <b>'); await pg.fill('#b-topic', 'Boards are close'); await pg.click('#b-send'); await pg.waitForSelector('#mine article'); ok(`${name}: booking is saved and listed`, DB.bookings.length === 1); await shot('book');
   if (shots) await pg.screenshot({ path: `${shots}/${name}-bookfull.png`, fullPage: true });
-  const st = await cx.newPage(); st.on('pageerror', e => errors.push(e.message)); await st.goto(base + 'staff/'); await st.fill('#email', 'c@school.test'); await st.fill('#pass', 'wrong'); await st.click('#login button'); await st.waitForFunction(() => /don’t match/.test(document.getElementById('l-msg').textContent)); await st.fill('#pass', 'right'); await st.click('#login button'); await st.waitForSelector('.req');
-  await st.fill('.req textarea', '12:40 in Room 104'); if (shots) await st.screenshot({ path: `${shots}/${name}-staff.png` }); ok(`${name}: staff page fits`, await st.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await st.click('text=Confirm'); await st.waitForSelector('h2:has-text("Confirmed (1)")'); await st.close();
-  await pg.reload(); await pg.waitForSelector('#mine article.confirmed'); ok(`${name}: student sees the answer`, /12:40/.test(await pg.innerText('#mine'))); ok(`${name}: staff sign-in leaves the student alone`, DB.moods.length === 1);
+  const c2 = await br.newContext({ viewport: { width: w, height: h } }); await c2.route('**/*.supabase.co/**', backend(DB)); const st = await c2.newPage(); st.on('pageerror', e => errors.push(e.message));
+  await st.goto(base + 'staff/'); await st.waitForSelector('#in-login'); ok(`${name}: staff page needs sign in`, true); await enter(st, 'c@school.test', 'right-one'); await st.waitForSelector('#moods button'); await st.click('.account a:has-text("Requests")'); await st.waitForSelector('.req');
+  await st.fill('.req textarea', '12:40 in Room 104'); if (shots) await st.screenshot({ path: `${shots}/${name}-staff.png` }); ok(`${name}: staff page fits`, await st.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await st.click('text=Confirm'); await st.waitForSelector('h2:has-text("Confirmed (1)")');
+  await st.goto(base + 'admin/'); await st.waitForURL(base); ok(`${name}: counselor is turned away from admin`, true); await st.waitForSelector('.account .sign-out'); await st.click('.account .sign-out'); await st.waitForSelector('#in-login');
+  await enter(st, 'boss@school.test', 'right-one'); await st.waitForSelector('#moods button'); await st.click('.account a:has-text("People")'); await st.waitForSelector('.person');
+  await st.fill('#a-name', 'Ravi <i>'); await st.fill('#a-login', 'Ravi.K'); const given = await st.inputValue('#a-pass'); ok(`${name}: a password is suggested`, given.length === 10); await st.click('#add .main-btn'); await st.waitForSelector('#made:not([hidden])');
+  ok(`${name}: admin adds a person`, DB.members.some(m => m.login === 'ravi.k') && (await st.innerText('#made')).includes(given)); ok(`${name}: people page fits`, await st.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (shots) await st.screenshot({ path: `${shots}/${name}-people.png`, fullPage: true });
+  await st.fill('#a-name', 'Twin'); await st.fill('#a-login', 'ravi.k'); await st.click('#add .main-btn'); await st.waitForFunction(() => /already in use/.test(document.getElementById('a-msg').textContent)); ok(`${name}: same login refused`, true);
+  const ravi = st.locator('.person', { hasText: 'Ravi' }), press = async i => { await ravi.locator('button').nth(i).click(); };
+  await press(1); await st.waitForSelector('.person.off:has-text("Ravi")'); ok(`${name}: turn off works`, DB.members.find(m => m.login === 'ravi.k').active === false); await press(1); await st.waitForFunction(() => ![...document.querySelectorAll('.person.off')].some(e => /Ravi/.test(e.textContent)));
+  await press(0); await press(0); await st.waitForFunction(g => !document.getElementById('made').textContent.includes(g), given); ok(`${name}: reset gives a new password`, DB.pass['ravi.k@users.mindbridge.invalid'] !== given);
+  await st.waitForTimeout(200); await press(2); await press(2); await st.waitForFunction(() => !/Ravi/.test(document.getElementById('list').textContent)); ok(`${name}: remove works`, !DB.members.some(m => m.login === 'ravi.k')); ok(`${name}: admin can’t remove the admin`, await st.locator('.person', { hasText: 'Boss' }).locator('button').count() === 0); await c2.close();
+  await pg.reload(); await pg.waitForSelector('#mine article.confirmed'); ok(`${name}: student sees the answer`, /12:40/.test(await pg.innerText('#mine'))); ok(`${name}: student data untouched`, DB.moods.length === 1);
   await pg.click('#mine .link'); await pg.click('#mine .link'); await pg.waitForFunction(() => /Nothing yet/.test(document.getElementById('mine').textContent)); ok(`${name}: student can cancel`, DB.bookings[0].status === 'cancelled');
   await pg.click('#nav a[href="#calm"]'); await fits('calm'); await pg.click('#tide-btn'); await pg.waitForTimeout(3300); ok(`${name}: breathing counts in`, /Breathe in, 4/.test(await pg.innerText('#breath'))); await shot('calm'); await pg.waitForTimeout(1000); ok(`${name}: then out`, /Breathe out/.test(await pg.innerText('#breath')));
   await pg.click('#nav a[href="#talk"]'); await pg.click('#nav a[href="#calm"]'); ok(`${name}: leaving stops breathing`, await pg.innerText('#tide-btn') === 'Start two minutes');
@@ -56,6 +91,7 @@ await Promise.all([['desktop', 1366, 860], ['phone', 390, 844], ['small', 340, 6
   await pg.click('#sos'); ok(`${name}: help opens with 3 numbers`, await pg.locator('#help a[href^=tel]').count() === 3 && await pg.locator('#help').isVisible()); await shot('help'); await pg.keyboard.press('Escape'); ok(`${name}: Escape closes help`, !(await pg.locator('#help').isVisible()));
   await pg.evaluate(() => { HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.close = undefined; }); await pg.click('#sos'); ok(`${name}: help opens on old phones`, await pg.locator('#help a[href="tel:14416"]').isVisible()); await shot('oldhelp'); await pg.click('#help .close'); ok(`${name}: and closes`, !(await pg.locator('#help').isVisible()));
   await pg.click('#erase'); await pg.click('#erase'); await pg.waitForFunction(() => document.getElementById('erase-msg').textContent === 'Erased.'); ok(`${name}: erase clears everything`, !DB.moods.length && !DB.bookings.length);
+  await pg.click('.account .sign-out'); await pg.waitForSelector('#in-login'); await pg.reload(); await pg.waitForSelector('#in-login'); ok(`${name}: sign out sticks`, true);
   await cx.close();
 }));
 ok('no script errors or outside requests', !errors.length, errors.join(' | ')); await br.close(); srv.close(); console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

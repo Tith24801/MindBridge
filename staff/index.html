@@ -7,15 +7,13 @@
 <title>MindBridge guidance team</title>
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="staff.css">
 </head>
-<body class="staff">
-<header class="top"><a class="brand" href="../"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 19h40M12 3v21M32 3v21M2 15Q9 13 12 4q10 19 20 0 3 9 10 11"/></svg>MindBridge</a><button id="out" class="plain-btn" type="button" hidden>Sign out</button></header>
+<body class="staff" data-need="counselor admin" data-home="../" data-state="wait">
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 19h40M12 3v21M32 3v21M2 15Q9 13 12 4q10 19 20 0 3 9 10 11"/></svg>MindBridge</a></header>
+<div class="gate g-wait" role="status">Opening…</div><div class="gate g-stuck"><div><h1>Can’t connect</h1><p>Check your internet, then try again.</p><button class="main-btn" id="retry" type="button">Try again</button></div></div>
+<div class="account"><span>Signed in as <b id="who-am-i"></b></span><a href="../">Student view</a><a href="../admin/" data-role="admin" hidden>People</a><button type="button" class="link sign-out">Sign out</button></div>
 <main class="wrap">
-  <form id="login" hidden><h1>Guidance team</h1><p>Sign in to read and answer student requests.</p>
-    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-    <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" required>
-    <p id="l-msg" class="msg" role="alert"></p><button class="main-btn" type="submit">Sign in</button></form>
-  <section id="desk" hidden><div class="desk-head"><h1>Requests</h1><button id="again" class="plain-btn" type="button">Refresh</button></div>
+  <section id="desk"><div class="desk-head"><h1>Requests</h1><button id="again" class="plain-btn" type="button">Refresh</button></div>
     <p id="d-msg" class="msg" role="alert"></p><div id="list"></div></section>
 </main>
-<script src="../assets/config.js"></script><script src="../assets/vendor/supabase.js"></script><script src="staff.js"></script>
+<script src="../assets/config.js"></script><script src="../assets/vendor/supabase.js"></script><script src="../assets/store.js"></script><script src="staff.js"></script><script src="../assets/gate.js"></script>
 </body></html>

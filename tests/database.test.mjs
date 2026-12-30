@@ -3,13 +3,14 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 const db = new PGlite();
-await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to anon, authenticated;
+await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; grant usage on schema auth to anon, authenticated;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true),'')::uuid $$;
 alter default privileges in schema public grant all on tables to anon, authenticated;`);
 await db.exec(readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8'));
-const [A, B, S] = [1, 2, 3].map(n => `00000000-0000-0000-0000-00000000000${n}`);
-await db.exec(`insert into auth.users values('${A}'),('${B}'),('${S}'); insert into public.staff values('${S}','Counselor')`);
+const [A, B, S, D, N, X] = [1, 2, 3, 4, 5, 6].map(n => `00000000-0000-0000-0000-00000000000${n}`);
+await db.exec(`insert into auth.users values('${A}'),('${B}'),('${S}'),('${D}'),('${N}'),('${X}');
+insert into public.members(user_id,name,login,role,active,must_change) values('${A}','A','aaa','student',true,false),('${B}','B','bbb','student',true,false),('${S}','S','sss','counselor',true,false),('${D}','D','ddd','admin',true,false),('${N}','N','nnn','student',true,true)`);
 const as = async (uid, sql, role = 'authenticated') => {
   await db.exec(`set app.uid='${uid}'; set role ${role}`);
   try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); }
@@ -33,7 +34,21 @@ ok('staff see no mood', (await as(S, 'select * from public.moods')).length === 0
 await denied('signed-out visitor cannot read bookings', as('', 'select * from public.bookings', 'anon'));
 await denied('signed-out visitor cannot erase', as('', 'select public.erase_my_data()', 'anon'));
 await denied('student cannot set status on insert', as(A, `insert into public.bookings(student_name,grade,counselor,day,part,mode,status) values('A','9-10','X','${good}','lunch','online','confirmed')`));
-await denied('student cannot become staff', as(A, `insert into public.staff values('${A}','me')`));
+await denied('student cannot change own role', as(A, `update public.members set role='admin'`));
+await denied('admin cannot bypass the accounts function', as(D, `update public.members set role='admin'`));
+ok('student sees only own account', (await as(A, 'select * from public.members')).length === 1);
+ok('counselor sees only own account', (await as(S, 'select * from public.members')).length === 1);
+ok('admin sees all accounts', (await as(D, 'select * from public.members')).length === 5);
+ok('admin sees no mood', (await as(D, 'select * from public.moods')).length === 0);
+await denied('a login the admin did not add cannot book', as(X, book()));
+await denied('nor save a mood', as(X, `insert into public.moods(day,mood) values('${good}','okay')`));
+ok('nor read anything', (await as(X, 'select * from public.bookings')).length + (await as(X, 'select * from public.members')).length === 0);
+await denied('first password must be changed before booking', as(N, book()));
+await as(N, 'select public.password_changed()'); ok('then booking works', (await as(N, book())).length === 1);
+await db.exec(`update public.members set active=false where user_id='${N}'`);
+await denied('a turned-off account cannot book', as(N, book())); ok('nor read its bookings', (await as(N, 'select * from public.bookings')).length === 0);
+await as(N, 'select public.password_changed()'); await db.exec(`delete from auth.users where id='${N}'`);
+ok('removing an account removes its data', (await db.query('select * from public.bookings')).rows.length === 1);
 ok('student cannot confirm own booking', (await as(A, `update public.bookings set status='confirmed' returning id`)).length === 0);
 await denied('Sunday refused', as(A, book(sunday)));
 await denied('past day refused', as(A, book(iso(day(-1)))));

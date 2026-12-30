@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body data-state="wait">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="brand" href="#checkin"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 19h40M12 3v21M32 3v21M2 15Q9 13 12 4q10 19 20 0 3 9 10 11"/></svg>MindBridge</a>
@@ -23,6 +23,30 @@
   <button class="sos" id="sos" type="button">Get help now</button>
 </header>
 
+<div class="gate g-wait" role="status">Opening…</div>
+<div class="gate g-stuck"><div class="g-form"><h1>Can’t connect</h1><p>Check your internet, then try again. “Get help now” still works.</p><button class="main-btn" id="retry" type="button">Try again</button></div></div>
+<div class="gate g-door">
+  <div class="g-form">
+    <form id="sign-in" novalidate>
+      <h1>Come on in</h1><p>Use the login your school gave you.</p>
+      <label for="in-login">Login ID or email</label><input id="in-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <label for="in-pass">Password</label><input id="in-pass" type="password" autocomplete="current-password">
+      <p id="in-msg" class="msg" role="alert"></p>
+      <button class="main-btn" type="submit">Sign in</button>
+      <p class="small">Forgot it? Ask the person who gave you your login. If you need help right now, tap “Get help now”. You don’t have to sign in.</p>
+    </form>
+    <form id="new-pass" novalidate>
+      <h1>Choose your own password</h1><p>Pick something nobody else knows, so your check-ins stay yours.</p>
+      <label for="np-1">New password, at least 8 characters</label><input id="np-1" type="password" autocomplete="new-password">
+      <label for="np-2">Type it again</label><input id="np-2" type="password" autocomplete="new-password">
+      <p id="np-msg" class="msg" role="alert"></p>
+      <button class="main-btn" type="submit">Save and continue</button> <button class="plain-btn sign-out" type="button">Sign out</button>
+    </form>
+  </div>
+  <div class="sky g-sky" aria-hidden="true"><div class="scene" id="gate-scene"></div></div>
+</div>
+
+<div class="account"><span>Signed in as <b id="who-am-i"></b></span><a href="staff/" data-role="counselor admin" hidden>Requests</a><a href="admin/" data-role="admin" hidden>People</a><button type="button" class="link sign-out">Sign out</button></div>
 <main id="main" tabindex="-1">
 <section id="checkin" class="view" aria-labelledby="h-checkin">
   <div class="sky" id="sky" data-mood="">
@@ -74,12 +98,12 @@
         <label><input type="radio" name="mode" value="in-person" checked><span>In person</span></label>
         <label><input type="radio" name="mode" value="online"><span>Online</span></label></div></fieldset>
       <div class="two">
-        <div><label for="b-name">Your name or nickname</label><input id="b-name" maxlength="60" autocomplete="given-name"></div>
+        <div><label for="b-name">What should we call you?</label><input id="b-name" maxlength="60" autocomplete="given-name"></div>
         <div><label for="b-grade">Class</label><select id="b-grade"><option value="6-8">Class 6 to 8</option><option value="9-10">Class 9 to 10</option><option value="11-12">Class 11 to 12</option></select></div>
       </div>
       <label for="b-topic">What’s it about? You can leave this blank.</label>
       <textarea id="b-topic" rows="3" maxlength="600"></textarea>
-      <p class="small">The guidance team can read everything on this form. If you use a nickname, they won’t know who to look for, so come to the room yourself.</p>
+      <p class="small">The guidance team can read everything on this form, and can tell which account sent it.</p>
       <p id="b-msg" class="msg" role="alert"></p>
       <button class="main-btn" type="submit" id="b-send">Send request</button>
     </form>
@@ -103,9 +127,9 @@
 
 <footer><div class="wrap">
   <div><h2>What’s kept, and who sees it</h2>
-    <p>Your check-ins are saved for you alone. Booking requests go to the guidance team. If they think you or someone else is in danger, they may need to tell another adult to keep you safe.</p></div>
-  <div><p>This works without an account, so it only remembers you on this device and browser. On a shared computer, erase your data when you finish.</p>
-    <p><button type="button" class="link" id="erase">Erase my check-ins and requests</button> <span id="erase-msg" role="status"></span></p><p><a href="staff/">Guidance team sign in</a></p></div>
+    <p>In MindBridge, only you can see your check-ins. Booking requests go to the counselors and the MindBridge admin, with your account name. If they think you or someone else is in danger, they may need to tell another adult to keep you safe.</p></div>
+  <div><p>On a shared computer, sign out when you finish. If your account is removed, everything you saved is removed with it.</p>
+    <p><button type="button" class="link" id="erase">Erase my check-ins and requests</button> <span id="erase-msg" role="status"></span></p></div>
 </div></footer>
 
 <dialog id="help" aria-labelledby="h-help">
@@ -122,6 +146,6 @@
 
 <noscript><p style="padding:20px">This site needs JavaScript. To talk to someone now, call Tele-MANAS on 14416 or Childline on 1098.</p></noscript>
 <script src="assets/config.js"></script><script src="assets/scene.js"></script><script src="assets/help.js"></script>
-<script src="assets/vendor/supabase.js"></script><script src="assets/store.js"></script><script src="assets/app.js"></script>
+<script src="assets/vendor/supabase.js"></script><script src="assets/store.js"></script><script src="assets/app.js"></script><script src="assets/gate.js"></script>
 </body>
 </html>

@@ -1,20 +1,22 @@
 # MindBridge
 
-A check-in and counselor booking site for school students in India. Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages, with data in Supabase.
+A check-in and counselor booking site for school students in India. Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages, with data in Supabase. Everyone signs in, and only the admin can add people. “Get help now” works without signing in.
 
 - **Check in:** one mood a day, visible only to the student.
 - **Talk:** advice written in advance (`assets/help.js`). It is not AI. Messages that suggest danger bring up helplines straight away. Nothing typed here is saved or sent.
 - **Book:** requests to the guidance team, answered at `/staff/`.
+- **People:** the admin adds, resets, turns off and removes accounts at `/admin/`.
 - **Calm:** breathing, grounding and a study timer.
 
 ## Change the school's details
 Edit `assets/config.js`. The counselor names and room in it are samples.
 
-## Database
-`supabase/setup.sql` creates everything in an empty Supabase project. In the dashboard, turn on **Authentication > Sign In / Providers > Allow anonymous sign-ins**.
-
-To add a counselor: create a user under Authentication > Users, then run
-`insert into public.staff (user_id, display_name) select id, 'Their name' from auth.users where email = 'their@email';`
+## Accounts and database
+- `supabase/setup.sql` creates everything in an empty Supabase project.
+- `supabase/functions/accounts` is the Edge Function behind the People page.
+- A login opens nothing unless it has an active row in `members`, so signing up directly with Supabase gives no access. Still, turn off **Allow new users to sign up** and **Allow anonymous sign-ins** under Authentication > Sign In / Providers.
+- First admin: create a user under Authentication > Users, then run
+  `insert into public.members (user_id, name, login, role) select id, 'Admin', email, 'admin' from auth.users where email = 'you@example.com';`
 
 ## Tests
     node tests/help.test.mjs

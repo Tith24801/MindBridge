@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://swkssrieaxllbychnjps.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>MindBridge people</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/style.css"><link rel="stylesheet" href="../staff/staff.css">
+</head>
+<body class="staff" data-need="admin" data-home="../" data-state="wait">
+<header class="top"><a class="brand" href="../"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 19h40M12 3v21M32 3v21M2 15Q9 13 12 4q10 19 20 0 3 9 10 11"/></svg>MindBridge</a></header>
+<div class="gate g-wait" role="status">Opening…</div><div class="gate g-stuck"><div><h1>Can’t connect</h1><p>Check your internet, then try again.</p><button class="main-btn" id="retry" type="button">Try again</button></div></div>
+<div class="account"><span>Signed in as <b id="who-am-i"></b></span><a href="../">Student view</a><a href="../staff/">Requests</a><button type="button" class="link sign-out">Sign out</button></div>
+<main class="wrap">
+  <h1>People</h1><p>Only people you add here can use MindBridge.</p>
+  <form id="add" novalidate><h2>Add someone</h2><div class="add">
+    <div><label for="a-name">Name</label><input id="a-name" maxlength="60" autocomplete="off"></div>
+    <div><label for="a-login">Login ID or email</label><input id="a-login" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="asha.p"></div>
+    <div><label for="a-role">Role</label><select id="a-role"><option value="student">Student</option><option value="counselor">Counselor</option></select></div>
+    <div><label for="a-pass">First password</label><input id="a-pass" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+  </div><p class="small">They’ll choose their own password the first time they sign in. Counselors can read every booking request.</p>
+  <p id="a-msg" class="msg" role="alert"></p><button class="main-btn" type="submit">Add person</button></form>
+  <div id="made" class="made" role="status" hidden></div>
+  <section><div class="desk-head"><h2>Everyone</h2><input id="find" type="search" aria-label="Find a person" placeholder="Find a person"></div><p id="d-msg" class="msg" role="alert"></p><div id="list"></div></section>
+</main>
+<script src="../assets/config.js"></script><script src="../assets/vendor/supabase.js"></script><script src="../assets/store.js"></script><script src="admin.js"></script><script src="../assets/gate.js"></script>
+</body></html>

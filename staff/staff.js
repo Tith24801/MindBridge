@@ -2,8 +2,7 @@
   const $ = id => document.getElementById(id);
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const cfg = window.MB;
-  // Separate storage key, so signing in here never replaces a student's anonymous account on the same browser.
-  const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { storageKey: 'mindbridge-staff' } });
+  const db = store.db;
   const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: cfg.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const nice = d => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(d + 'T00:00:00Z'));
   const parts = { morning: 'Morning', lunch: 'Lunch break', after: 'After school' };
@@ -11,13 +10,7 @@
   const groups = [['Waiting for an answer', b => b.status === 'requested'], ['Confirmed', b => b.status === 'confirmed'], ['Declined or cancelled', b => b.status === 'declined' || b.status === 'cancelled']];
 
   const page = async () => {
-    const { data: { session } } = await db.auth.getSession();
-    $('login').hidden = !!session; $('desk').hidden = $('out').hidden = !session;
-    if (!session) return;
-    $('d-msg').textContent = ''; 
-    const me = await db.from('staff').select('display_name').eq('user_id', session.user.id).maybeSingle();
-    if (me.error) { $('d-msg').textContent = 'Couldn’t load. Check your connection and press Refresh.'; return; }
-    if (!me.data) { $('list').replaceChildren(); $('d-msg').textContent = 'This account isn’t on the guidance team list yet. Ask whoever runs MindBridge to add it.'; return; }
+    $('d-msg').textContent = '';
     const { data, error } = await db.from('bookings').select('*').gte('day', today()).order('day').order('created_at');
     if (error) { $('d-msg').textContent = 'Requests couldn’t load. Press Refresh to try again.'; return; }
     $('list').replaceChildren(...groups.flatMap(([title, f]) => {
@@ -45,13 +38,6 @@
     }
     c.append(l, t, acts, msg); r.append(a, m, c); return r;
   };
-  $('login').onsubmit = async e => {
-    e.preventDefault(); $('l-msg').textContent = '';
-    const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
-    if (error) { $('l-msg').textContent = error.status === 400 ? 'That email and password don’t match.' : 'Couldn’t sign in. Check your connection and try again.'; return; }
-    $('pass').value = ''; page();
-  };
   $('again').onclick = page;
-  $('out').onclick = async () => { await db.auth.signOut({ scope: 'local' }); $('list').replaceChildren(); page(); };
-  page();
+  addEventListener('mb-in', page);
 }

@@ -10,11 +10,10 @@
   const fmt = (iso, o) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', ...o }).format(asDate(iso));
   const longDay = iso => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const openHelp = () => { const h = $('help'); if (h.showModal) h.showModal(); else h.setAttribute('open', ''); };
-
   // Pages
   const views = ['checkin', 'talk', 'book', 'calm'];
   const show = focus => {
+    if (document.body.dataset.state !== 'in') return;
     const id = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'checkin';
     if (location.hash === '#main') return;
     for (const v of views) $(v).hidden = v !== id;
@@ -34,7 +33,7 @@
     down: ['Down', 'Heavy rain. You don’t have to walk through it by yourself.', 'talk', 'Find some help'],
   };
   let mine = {}, moodSeq = 0;
-  $('scene').innerHTML = window.bridgeScene;
+  $('scene').innerHTML = $('gate-scene').innerHTML = window.bridgeScene;
   for (const [key, [label]] of Object.entries(moods)) {
     const b = el('button'); b.type = 'button'; b.dataset.mood = key; b.setAttribute('aria-pressed', 'false');
     b.innerHTML = window.glyph(key); b.append(el('span', '', label)); $('moods').append(b);
@@ -113,7 +112,7 @@
   $('booking').onsubmit = async e => {
     e.preventDefault(); const name = $('b-name').value.trim();
     if (!pick('day')) { say('Pick a day first.'); document.querySelector('input[name="day"]').focus(); return; }
-    if (!name) { say('Add your name or a nickname.'); $('b-name').focus(); return; }
+    if (!name) { say('Add a name we can call you.'); $('b-name').focus(); return; }
     const btn = $('b-send'), topic = $('b-topic').value.trim(); btn.disabled = true; say('');
     try {
       await store.book({ student_name: name, grade: $('b-grade').value, counselor: pick('who'), day: pick('day'), part: pick('part'), mode: pick('mode'), topic });
@@ -180,20 +179,16 @@
   $('t-go').onclick = () => { if (tt) { tickT(); clearInterval(tt); tt = null; } else { ends = Date.now() + left * 1000; tt = setInterval(tickT, 250); } drawT(); };
   $('t-reset').onclick = () => { clearInterval(tt); tt = null; work = true; left = 1500; $('t-label').textContent = '25 minutes of work, then a 5 minute break.'; drawT(); };
 
-  // Help and erase. iPhones before iOS 15.4 have no showModal, so the box is opened by hand there.
-  $('room').textContent = cfg.room;
-  $('sos').onclick = openHelp;
-  document.querySelector('#help form').onsubmit = e => { if (!$('help').close) { e.preventDefault(); $('help').removeAttribute('open'); } };
-  $('help').onclick = e => { if (e.target === $('help') && $('help').close) $('help').close(); };
+  // Erase
   $('erase').onclick = async () => {
     const b = $('erase');
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to erase everything'; return; }
     b.disabled = true;
-    try { await store.erase(); moodSeq++; mine = {}; drawMood(); clearLog(); $('booking').reset(); say(''); await loadMine(); $('erase-msg').textContent = 'Erased.'; }
+    try { await store.erase(); moodSeq++; mine = {}; drawMood(); clearLog(); $('booking').reset(); $('b-name').value = window.me.name; say(''); await loadMine(); $('erase-msg').textContent = 'Erased.'; }
     catch { $('erase-msg').textContent = 'That didn’t work. Please try again.'; }
     b.disabled = false; b.dataset.sure = ''; b.textContent = 'Erase my check-ins and requests';
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
   addEventListener('hashchange', () => show(true));
-  show();
+  addEventListener('mb-in', () => { $('b-name').value = window.me.name; show(); });
 }
