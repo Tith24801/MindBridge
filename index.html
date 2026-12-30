@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://swkssrieaxllbychnjps.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>MindBridge</title>
+<meta name="description" content="Check in with yourself, find quick help, and ask to see a school counselor.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#checkin"><svg viewBox="0 0 44 26" aria-hidden="true"><path d="M2 19h40M12 3v21M32 3v21M2 15Q9 13 12 4q10 19 20 0 3 9 10 11"/></svg>MindBridge</a>
+  <nav id="nav" aria-label="Main">
+    <a href="#checkin">Check in</a><a href="#talk">Talk</a><a href="#book">Book</a><a href="#calm">Calm</a>
+  </nav>
+  <button class="sos" id="sos" type="button">Get help now</button>
+</header>
+
+<main id="main" tabindex="-1">
+<section id="checkin" class="view" aria-labelledby="h-checkin">
+  <div class="sky" id="sky" data-mood="">
+    <div class="hello"><h1 id="h-checkin">What’s the weather in your head today?</h1><p id="today"></p></div>
+    <div class="scene" id="scene"></div>
+  </div>
+  <div class="moods" id="moods" role="group" aria-label="How do you feel today?"></div>
+  <div class="wrap after">
+    <div class="said" aria-live="polite"><p id="mood-text">Pick one. Only you can see it, and you can change it any time today.</p><a id="mood-link" class="go" hidden></a></div>
+    <div class="fortnight"><h2>Your last 14 days</h2><ol id="days"></ol></div>
+  </div>
+  <div class="people"><div class="wrap">
+    <h2>Three people you can sit down with</h2>
+    <ul id="team"></ul>
+  </div></div>
+</section>
+
+<section id="talk" class="view" aria-labelledby="h-talk" hidden>
+  <div class="wrap talk">
+    <div class="talk-side">
+      <h1 id="h-talk">What’s going on?</h1>
+      <p>Pick a topic or type it in your own words. You’ll get advice written in advance. It isn’t a live chat, and nobody at school sees what you type.</p>
+      <div id="topics" class="topics"></div>
+    </div>
+    <div class="talk-main">
+      <div id="log" class="log" role="log" aria-live="polite"></div>
+      <form id="say">
+        <label for="say-text" class="sr">Your message</label>
+        <input id="say-text" maxlength="500" autocomplete="off" placeholder="Type here">
+        <button type="submit">Send</button>
+      </form>
+      <p class="small">What you type stays on this screen and is gone when you close it. <button type="button" class="link" id="wipe-log">Clear it now</button></p>
+    </div>
+  </div>
+</section>
+
+<section id="book" class="view" aria-labelledby="h-book" hidden>
+  <div class="wrap book">
+    <form id="booking" novalidate>
+      <h1 id="h-book">Ask to see a counselor</h1>
+      <p>Send a request and the guidance team will answer it here.</p>
+      <fieldset><legend>Who would you like to see?</legend><div id="who" class="who"></div></fieldset>
+      <fieldset><legend>Which day?</legend><div id="when" class="when"></div></fieldset>
+      <fieldset><legend>What time suits you?</legend><div class="pills">
+        <label><input type="radio" name="part" value="morning"><span>Morning</span></label>
+        <label><input type="radio" name="part" value="lunch" checked><span>Lunch break</span></label>
+        <label><input type="radio" name="part" value="after"><span>After school</span></label></div></fieldset>
+      <fieldset><legend>Where?</legend><div class="pills">
+        <label><input type="radio" name="mode" value="in-person" checked><span>In person</span></label>
+        <label><input type="radio" name="mode" value="online"><span>Online</span></label></div></fieldset>
+      <div class="two">
+        <div><label for="b-name">Your name or nickname</label><input id="b-name" maxlength="60" autocomplete="given-name"></div>
+        <div><label for="b-grade">Class</label><select id="b-grade"><option value="6-8">Class 6 to 8</option><option value="9-10">Class 9 to 10</option><option value="11-12">Class 11 to 12</option></select></div>
+      </div>
+      <label for="b-topic">What’s it about? You can leave this blank.</label>
+      <textarea id="b-topic" rows="3" maxlength="600"></textarea>
+      <p class="small">The guidance team can read everything on this form. If you use a nickname, they won’t know who to look for, so come to the room yourself.</p>
+      <p id="b-msg" class="msg" role="alert"></p>
+      <button class="main-btn" type="submit" id="b-send">Send request</button>
+    </form>
+    <aside aria-labelledby="h-mine"><h2 id="h-mine">Your requests</h2><p class="small">Check back here for the answer. We can’t message you.</p><div id="mine" aria-live="polite"></div></aside>
+  </div>
+</section>
+
+<section id="calm" class="view" aria-labelledby="h-calm" hidden>
+  <div class="tide" id="tide">
+    <div class="tide-text"><h1 id="h-calm">Breathe with the tide</h1><p id="breath" aria-live="off">In as the water rises, out as it falls.</p>
+      <button class="main-btn" id="tide-btn" type="button">Start two minutes</button></div>
+    <div class="water" aria-hidden="true"><svg viewBox="0 0 160 110"><path class="sail" d="M80 6v66H34zM86 20v52h34z"/><path class="hull" d="M22 78h118l-18 26H42z"/><path class="hull2" d="M32 92h98l-8 12H42z"/></svg></div>
+  </div>
+  <div class="wrap calm">
+    <div class="ground"><h2>Come back to the room</h2><p>When your thoughts race, look around and tap a circle for each thing you notice.</p><div id="senses"></div></div>
+    <div class="study"><h2>Study timer</h2><p id="t-label">25 minutes of work, then a 5 minute break.</p><div id="t-clock" class="clock" role="timer">25:00</div>
+      <button class="main-btn" id="t-go" type="button">Start</button> <button class="plain-btn" id="t-reset" type="button">Reset</button></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <div><h2>What’s kept, and who sees it</h2>
+    <p>Your check-ins are saved for you alone. Booking requests go to the guidance team. If they think you or someone else is in danger, they may need to tell another adult to keep you safe.</p></div>
+  <div><p>This works without an account, so it only remembers you on this device and browser. On a shared computer, erase your data when you finish.</p>
+    <p><button type="button" class="link" id="erase">Erase my check-ins and requests</button> <span id="erase-msg" role="status"></span></p><p><a href="staff/">Guidance team sign in</a></p></div>
+</div></footer>
+
+<dialog id="help" aria-labelledby="h-help">
+  <form method="dialog"><button class="close" aria-label="Close">Close</button></form>
+  <h2 id="h-help">Talk to someone now</h2>
+  <p>These are free and open day and night, anywhere in India. You don’t need to know what to say.</p>
+  <ul class="lines">
+    <li><a href="tel:14416"><b>14416</b><span>Tele-MANAS. Trained counselors, in many Indian languages. Also 1800-891-4416.</span></a></li>
+    <li><a href="tel:1098"><b>1098</b><span>Childline. If someone is hurting you, or you don’t feel safe.</span></a></li>
+    <li><a href="tel:112"><b>112</b><span>Emergency. If someone is in danger right now.</span></a></li>
+  </ul>
+  <p>At school, go to <span id="room"></span>, or tell any teacher you trust.</p>
+</dialog>
+
+<noscript><p style="padding:20px">This site needs JavaScript. To talk to someone now, call Tele-MANAS on 14416 or Childline on 1098.</p></noscript>
+<script src="assets/config.js"></script><script src="assets/scene.js"></script><script src="assets/help.js"></script>
+<script src="assets/vendor/supabase.js"></script><script src="assets/store.js"></script><script src="assets/app.js"></script>
+</body>
+</html>
